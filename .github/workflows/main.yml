@@ -1,0 +1,46 @@
+name: Update kDrive AppImage
+
+on:
+  schedule:
+    - cron: '0 0 * * *'  # Tous les jours à minuit
+  workflow_dispatch:  # Permet de lancer manuellement
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get latest kDrive version
+        id: get_version
+        run: |
+          JSON=$(curl -s https://www.infomaniak.com/drive/latest)
+          VERSION=$(echo $JSON | jq -r '.["linux-amd64"].version')
+          URL=$(echo $JSON | jq -r '.["linux-amd64"].downloadurl')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "url=$URL" >> $GITHUB_OUTPUT
+
+      - name: Check if release exists
+        id: check_release
+        run: |
+          if gh release view "v${{ steps.get_version.outputs.version }}" --repo ${{ github.repository }} 2>/dev/null; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download AppImage
+        if: steps.check_release.outputs.exists == 'false'
+        run: |
+          wget -O kdrive.appimage "${{ steps.get_version.outputs.url }}"
+          chmod +x kdrive.appimage
+
+      - name: Create Release
+        if: steps.check_release.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: "v${{ steps.get_version.outputs.version }}"
+          name: "kDrive ${{ steps.get_version.outputs.version }}"
+          files: kdrive.appimage
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
