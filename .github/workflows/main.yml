@@ -1,5 +1,8 @@
 name: Update kDrive AppImage
 
+permissions:
+  contents: write  # ← Ajoute cette ligne au début
+
 on:
   schedule:
     - cron: '0 0 * * *'  # Tous les jours à minuit
